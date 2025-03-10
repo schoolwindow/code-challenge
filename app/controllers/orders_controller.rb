@@ -1,26 +1,21 @@
 class OrdersController < ApplicationController
+  before_action :validate_params, only: [ :create ]
+
   def create
-    user = User.find_by(email: params[:email].downcase)
-    
-    unless user
-      user = User.new(name: params[:name], email: params[:email])
-      if user.save
-        NotificationMailer.welcome_email(user).deliver_now
-      end
-    end
+    result = OrderService.create(@user, params[:product_id], params[:quantity])
 
-    order = Order.new(
-      user_id: user.id,
-      product_id: params[:product_id],
-      quantity: params[:quantity],
-      total_price: Product.find(params[:product_id]).price * params[:quantity].to_i
-    )
-
-    if order.save
-      NotificationMailer.order_confirmation(order).deliver_now
+    if result[:success]
       render json: { message: "Order placed successfully" }, status: :created
     else
-      render json: { error: order.errors.full_messages }, status: :unprocessable_entity
+      render json: { error: result[:error] }, status: :unprocessable_entity
+    end
+  end
+
+  private
+
+  def validate_params
+    unless params[:email].present? && params[:product_id].present? && params[:quantity].present?
+      render json: { error: "Missing required parameters" }, status: :unprocessable_entity
     end
   end
 end
